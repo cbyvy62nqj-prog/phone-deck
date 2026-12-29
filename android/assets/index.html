@@ -1,0 +1,123 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>Phone Deck</title>
+<script src="icons.js"></script><style>
+:root{color-scheme:dark;--bg:#0c0d0f;--key:#1b1d21;--key2:#25282d;--ink:#f2f3f5;--dim:#a2a8b3;--on:#5ee08a;--off:#ff7a6e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:500 15px/1.3 system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;border:0}
+#deck{height:100vh;display:grid;gap:10px 14px;grid-template:"main vol" minmax(0,1fr) "tabs tabs" 44px/minmax(0,1fr) 92px;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+#main{grid-area:main;min-width:0;min-height:0;touch-action:none}
+.keys{height:100%;display:grid;gap:10px;grid-template:repeat(3,minmax(0,1fr))/repeat(5,minmax(0,1fr))}
+.key{position:relative;min-width:0;min-height:0;border-radius:16px;background:linear-gradient(#ffffff0d,#0000),var(--c,var(--key));box-shadow:inset 0 1px 0 #ffffff14;padding:7px 6px 6px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;transition:transform .22s cubic-bezier(.2,.9,.3,1.2),filter .22s}
+.key.down{transform:scale(.94);filter:brightness(1.4);transition-duration:.03s}
+.key.empty{background:none;box-shadow:inset 0 0 0 1px #ffffff0d}
+.pic{flex:0 1 50px;min-height:0;aspect-ratio:1;display:grid;place-items:center}
+.pic img,.pic svg{width:100%;height:100%;min-height:0;object-fit:contain;pointer-events:none}
+.pic svg{padding:11%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.key span{max-width:100%;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+.key.run::after{content:"";position:absolute;top:9px;right:9px;width:6px;height:6px;border-radius:50%;background:var(--on)}
+.key.muted{color:var(--off)}.key.lit{color:var(--on)}
+.key.bad{animation:shake .3s}@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.offline .key{opacity:.45}
+#home{height:100%;display:grid;grid-template-rows:minmax(0,1fr) 92px;gap:10px}
+#hello{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:0 8px;min-width:0}
+#clock{font-size:clamp(72px,27vh,132px);font-weight:600;letter-spacing:-.045em;line-height:.95;font-variant-numeric:tabular-nums}
+#hello p{margin:0}#greet{font-size:26px;font-weight:600;letter-spacing:-.015em;line-height:1.15;text-wrap:balance}
+#info{text-align:right;display:grid;gap:6px;min-width:0}#date,#stat{color:var(--dim);font-size:16px}
+#home .keys{grid-template:minmax(0,1fr)/repeat(5,minmax(0,1fr))}
+#vol{grid-area:vol;position:relative;border-radius:16px;background:var(--key);overflow:hidden;touch-action:none;box-shadow:inset 0 1px 0 #ffffff14}
+#fill{position:absolute;inset:0;background:#d9dde4;transform-origin:bottom;transform:scaleY(var(--v,0))}#vol.mute #fill{background:#5b606a}
+#vol b{position:absolute;inset:auto 0 12px;text-align:center;font-weight:600;color:#fff;mix-blend-mode:difference;font-variant-numeric:tabular-nums}
+#tabs{grid-area:tabs;display:flex;gap:8px;overflow-x:auto;scrollbar-width:none}#tabs::-webkit-scrollbar{display:none}
+#tabs button{flex:1 0 auto;min-width:72px;border-radius:12px;background:var(--key);padding:0 16px;white-space:nowrap}
+#tabs button[aria-pressed=true]{background:#e8eaee;color:#111}
+#msg{position:fixed;left:50%;top:18px;translate:-50% 0;max-width:min(90vw,480px);background:#f2f3f5;color:#111;border-radius:12px;padding:12px 16px;opacity:0;pointer-events:none;transition:opacity .2s}#msg.show{opacity:1}
+@media(prefers-reduced-motion:reduce){.key{transition:none}.key.down{transform:none}.key.bad{animation:none;outline:2px solid var(--off)}}
+#pair{position:fixed;inset:0;background:var(--bg);display:grid;place-content:center;justify-items:center;gap:14px;padding:16px 32px;text-align:center}
+#pair h1{margin:0;font-size:26px;letter-spacing:-.015em}#pair p{margin:0;max-width:52ch;color:var(--dim);text-wrap:balance}
+#code{font-size:72px;font-weight:600;letter-spacing:.02em;line-height:1;font-variant-numeric:tabular-nums}
+#pair button{min-height:48px;border-radius:12px;background:#e8eaee;color:#111;padding:0 28px;font-weight:600}
+#pair input{font:inherit;min-height:44px;width:260px;border:1px solid #363a41;border-radius:10px;background:#101114;color:var(--ink);padding:0 12px;text-align:center;user-select:text;-webkit-user-select:text}
+</style></head><body><main id="deck"><div id="main">
+<section id="home"><div id="hello"><div id="clock"></div><div id="info"><p id="greet"></p><p id="date"></p><p id="stat"></p></div></div><div class="keys" id="fav"></div></section>
+<div class="keys" id="keys" hidden></div></div>
+<div id="vol" role="slider" aria-label="Mac volume" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div><b></b></div><nav id="tabs"></nav></main><section id="pair" hidden><h1 id="ph">Connect to your Mac</h1><div id="code" hidden></div><p id="pt" role="status"></p><input id="addr" inputmode="decimal" placeholder="Mac’s address" aria-label="Mac’s address" hidden><button id="pb">Pair</button></section><div id="msg" role="status"></div>
+<script>
+const $=s=>document.getElementById(s),store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage[k]||'null');localStorage[k]=JSON.stringify(v)}catch{return null}}
+let cfg=store('cfg'),state={running:[]},page=-1,online=null,timers=store('timers')||{},dragging=false
+const wait={};let rid=0
+window._reply=(id,code,text)=>{const w=wait[id];delete wait[id];w?.(code,text)}
+function api(method,path,body){return new Promise((ok,no)=>{const id=++rid
+ wait[id]=(code,text)=>{let j={};try{j=JSON.parse(text)}catch{}
+  code==200?ok(j):no(Object.assign(Error(code==0?'Your Mac isn’t reachable. Check it’s awake and on the same Wi-Fi.':code==401?'Plug the phone into your Mac to pair it.':j.error||'That didn’t work'),{code}))}
+ Native.request(id,method,path,body?JSON.stringify(body):'')})}
+let mt;function say(m,ms=3500){$('msg').textContent=m;$('msg').classList.add('show');clearTimeout(mt);mt=setTimeout(()=>$('msg').classList.remove('show'),ms)}
+const icon=p=>'https://deck.local/icon?app='+encodeURIComponent(p)
+const keysOf=p=>p<0?cfg?.home||[]:cfg.pages[p].keys
+function makeKey(k,i,p){const b=document.createElement('button');b.className='key'+(k?'':' empty');b._k=k
+ if(!k){b.disabled=true;b.setAttribute('aria-label','Empty');return b}
+ if(COLORS[k.color])b.style.setProperty('--c',COLORS[k.color])
+ const c=document.createElement('div');c.className='pic';c.append(iconFor(k,icon));const s=document.createElement('span');s.textContent=k.label;b.append(c,s)
+ b.onpointerdown=()=>{b.classList.add('down');Native.buzz(12)}
+ b.onpointerup=b.onpointerleave=b.onpointercancel=()=>b.classList.remove('down')
+ b.onclick=()=>{if(!swiped)press(b,k,p,i)};return b}
+function draw(){if(page>=(cfg?.pages.length||0))page=-1
+ $('home').hidden=page>=0;$('keys').hidden=page<0
+ $(page<0?'fav':'keys').replaceChildren(...keysOf(page).map((k,i)=>makeKey(k,i,page)))
+ $('tabs').replaceChildren(...['Home',...(cfg?.pages||[]).map(p=>p.name)].map((n,i)=>{const b=document.createElement('button');b.textContent=n;b.setAttribute('aria-pressed',i-1==page);b.onclick=()=>go(i-1);return b}))
+ $('tabs').children[page+1]?.scrollIntoView({inline:'center',block:'nearest'});clock();paint()}
+function go(p){page=Math.max(-1,Math.min((cfg?.pages.length||0)-1,p));draw()}
+const left=t=>{const s=Math.max(0,Math.ceil((t-Date.now())/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function paint(){document.body.classList.toggle('offline',online===false)
+ for(const b of $(page<0?'fav':'keys').children){const k=b._k;if(!k)continue
+  b.classList.toggle('run',k.type=='app'&&state.running.includes(k.target))
+  if(k.type=='system'){b.classList.toggle('lit',(k.target=='awake'&&!!state.awake)||(k.target=='dark'&&!!state.dark))
+   if(k.target=='mute'||k.target=='mic'){const off=!!(k.target=='mute'?state.muted:state.micMuted);if(b._off!==off){b._off=off;b.classList.toggle('muted',off);b.querySelector('svg').innerHTML=I[k.target+(off?'Off':'')];b.setAttribute('aria-label',k.label+(off?', muted':', on'))}}}
+  if(k.type=='timer'){const t=timers[k.label+k.target];b.classList.toggle('lit',!!t);b.lastChild.textContent=t?left(t):k.label}}
+ if(!dragging)showVol(state.volume)
+ $('stat').textContent=!cfg?'Plug the phone into your Mac to pair it':online===false?'Looking for your Mac…':online==null?'Connecting…':'Mac connected'+(state.battery!=null?' · '+state.battery+'%'+(state.power?' charging':' battery'):'')}
+function showVol(v){const n=v??0;$('vol').style.setProperty('--v',n);$('vol').classList.toggle('mute',!!state.muted)
+ $('vol').querySelector('b').textContent=v==null?'Volume':state.muted?'Muted':Math.round(n*100)+'%';$('vol').setAttribute('aria-valuenow',Math.round(n*100))}
+function clock(){const d=new Date,h=d.getHours();$('clock').textContent=String(h).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')
+ $('date').textContent=d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})
+ $('greet').textContent=(h<5?'Good night':h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(cfg?.name?', '+cfg.name:'')
+ let done;for(const t in timers)if(timers[t]<=Date.now()){delete timers[t];done=1}
+ if(done){store('timers',timers);Native.buzz(900);wake();say('Time’s up',10000)}
+ if(Object.keys(timers).length||done)paint()}
+async function press(b,k,p,i){
+ if(k.type=='page'){const n=k.target=='Home'?-1:cfg.pages.findIndex(x=>x.name==k.target);return n==-1&&k.target!='Home'?say('That tab is gone'):go(n)}
+ if(k.type=='timer'){const id=k.label+k.target;if(timers[id])delete timers[id];else timers[id]=Date.now()+k.target*60000;store('timers',timers);return paint()}
+ try{await api('POST','/press',{page:p,key:i,config:cfg.version,id:Date.now()+'-'+Math.random()});poll()}
+ catch(e){b.classList.remove('bad');void b.offsetWidth;b.classList.add('bad');say(e.message);if(e.code==409)poll()}}
+let sending=false,want=null
+async function sendVol(v){want=v;if(sending)return;sending=true;try{while(want!=null){const x=want;want=null;await api('POST','/volume',{value:x});state.volume=x;state.muted=false}}catch(e){want=null;say(e.message)}finally{sending=false}}
+{let s,v0,moved;const el=$('vol'),pos=e=>-e.clientY/el.clientHeight
+ el.onpointerdown=e=>{if(state.volume==null)return;el.setPointerCapture(e.pointerId);dragging=true;moved=false;s=pos(e);v0=state.volume}
+ el.onpointermove=e=>{if(!dragging)return;const d=pos(e)-s;if(!moved&&Math.abs(d)<.02)return;moved=true;const v=Math.min(1,Math.max(0,v0+d));state.muted=false;showVol(v);sendVol(v)}
+ el.onpointerup=el.onpointercancel=()=>dragging=false}
+// Swipe left or right between tabs
+let swiped=false;{let x=null,y;const m=$('main');m.addEventListener('pointerdown',e=>{swiped=false;x=e.clientX;y=e.clientY},true)
+ m.addEventListener('pointermove',e=>{if(x==null||swiped)return;const d=e.clientX-x;if(Math.abs(d)>70&&Math.abs(d)>2*Math.abs(e.clientY-y)){swiped=true;x=null;go(page+(d<0?1:-1))}},true)
+ addEventListener('pointerup',()=>x=null)}
+let busy=false
+async function poll(){if(busy||document.hidden||!$('pair').hidden)return;busy=true
+ try{const s=await api('GET','/state');if(sending||dragging)s.volume=state.volume;state=s;online=true
+  if(!cfg||cfg.version!=s.config){const c=await api('GET','/config');c.version=s.config;cfg=c;store('cfg',c);draw()}else paint()
+ }catch(e){online=false;paint();if(e.code==401)showPair()}finally{busy=false}}
+// Dim after two minutes without a touch and nudge the picture, so a deck left on doesn't mark the screen
+let idle,dimmed=false;function wake(){clearTimeout(idle);if(dimmed){dimmed=false;Native.dim(false)}idle=setTimeout(()=>{dimmed=true;Native.dim(true)},120000)}
+addEventListener('pointerdown',wake,true);wake();setInterval(()=>{$('deck').style.transform=`translate(${Math.round(Math.random()*4-2)}px,${Math.round(Math.random()*4-2)}px)`},60000)
+document.addEventListener('visibilitychange',poll);document.addEventListener('contextmenu',e=>e.preventDefault())
+window._unlocked=()=>{wake();poll()}
+// Pairing: both screens show the same code, and the Mac's owner confirms it there
+let pairing=false
+function showPair(m){if(!$('pair').hidden&&!m)return;$('pair').hidden=false;pairing=false;$('code').hidden=true;$('ph').textContent='Connect to your Mac';$('pb').textContent='Pair'
+ $('pt').textContent=m||'On your Mac, open Phone Deck’s menu, choose Pair a phone, then tap Pair here. Both need to be on the same Wi-Fi.'}
+$('pb').onclick=()=>{if(pairing){Native.cancelPair();return showPair('Pairing cancelled.')}pairing=true;$('pb').textContent='Cancel';$('pt').textContent='Looking for your Mac…';Native.pair($('addr').hidden?'':$('addr').value.trim())}
+window._pair=(what,text)=>{if(!pairing)return
+ if(what=='code'){$('ph').textContent='Does your Mac show this code?';$('code').textContent=text.slice(0,3)+' '+text.slice(3);$('code').hidden=false;$('addr').hidden=true;$('pt').textContent='If it does, confirm it on the Mac. If not, tap Cancel.'}
+ else if(what=='done'){pairing=false;$('pair').hidden=true;poll()}
+ else{if(what=='lost')$('addr').hidden=false;showPair(text)}}
+if(!Native.paired())showPair()
+draw();setInterval(clock,1000);poll();setInterval(poll,1500)
+</script></body></html>

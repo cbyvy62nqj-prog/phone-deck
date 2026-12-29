@@ -1,0 +1,112 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Phone Deck buttons</title>
+<script src="/icons.js"></script><style>
+:root{color-scheme:dark;--bg:#141518;--pane:#1b1d21;--key:#24272c;--line:#363a41;--ink:#f2f3f5;--dim:#a6acb7;--sel:#6cb0ff;--off:#ff8478}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;height:100vh;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,system-ui,sans-serif;display:grid;grid-template-columns:200px minmax(420px,1fr) 300px;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}
+h2{font-size:13px;font-weight:600;color:var(--dim);margin:0 0 8px}
+aside{background:var(--pane);padding:16px 12px;overflow:auto;min-height:0}
+.tab{display:block;width:100%;text-align:left;border:0;border-radius:8px;background:none;padding:8px 10px;margin-bottom:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tab:hover{background:#ffffff0d}.tab[aria-current=true]{background:#ffffff1f}.tab.over,.slot.over{outline:2px solid var(--sel);outline-offset:-2px}
+.btn{border:0;border-radius:8px;background:#ffffff14;padding:7px 12px}.btn:hover{background:#ffffff24}.btn:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--sel);outline-offset:1px}
+main{padding:20px 24px;display:flex;flex-direction:column;gap:16px;min-height:0;overflow:auto}
+header{display:flex;gap:8px;align-items:center;flex-wrap:wrap}#title{flex:1;min-width:120px;font-size:20px;font-weight:600;background:none;border:1px solid transparent;border-radius:8px;padding:4px 8px;margin-left:-8px}#title:hover:not(:disabled),#title:focus{border-color:var(--line)}#title:disabled{color:var(--ink);opacity:1}
+#grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;max-width:860px}
+.slot{position:relative;aspect-ratio:1.25;border:0;border-radius:14px;background:var(--c,var(--key));display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:8px 6px;min-width:0}
+.slot.empty{background:none;box-shadow:inset 0 0 0 1px var(--line);color:var(--dim);font-size:22px}.slot[aria-pressed=true]{outline:2px solid var(--sel);outline-offset:2px}
+.slot .pic{flex:0 1 44px;aspect-ratio:1;min-height:0;display:grid}.pic img,.pic svg{width:100%;height:100%;min-height:0;object-fit:contain;pointer-events:none}.pic svg{padding:10%;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.slot span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+label{display:block;color:var(--dim);font-size:12px;margin-bottom:10px}
+input:not(#title),select,textarea{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:8px;background:#101114;color:var(--ink);padding:7px 9px;font-size:14px}textarea{min-height:80px;resize:vertical}
+#form{border-bottom:1px solid var(--line);margin-bottom:14px;padding-bottom:14px}
+#colors{display:flex;gap:6px;margin:4px 0 12px;flex-wrap:wrap}#colors button{width:24px;height:24px;border-radius:50%;border:1px solid #ffffff30;padding:0}#colors [aria-pressed=true]{outline:2px solid #fff;outline-offset:2px}
+.step{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:8px}.step header{justify-content:space-between;margin-bottom:6px}.step .btn{padding:2px 8px}
+.app{display:flex;align-items:center;gap:8px;width:100%;text-align:left;border:0;background:none;border-radius:8px;padding:5px 6px}.app:hover{background:#ffffff12}.app img{width:26px;height:26px}
+.hint{color:var(--dim);font-size:13px;margin:0;max-width:65ch}#err{color:var(--off);margin:0;min-height:20px}#link{color:var(--dim)}
+</style></head><body>
+<aside><h2>Tabs</h2><div id="tabs"></div><button class="btn" id="add" style="margin-top:8px;width:100%">Add tab</button></aside>
+<main><header><input id="title" aria-label="Tab name" maxlength="30"><button class="btn" id="up">Move up</button><button class="btn" id="down">Move down</button><button class="btn" id="del">Delete tab</button><button class="btn" id="undo">Undo</button></header>
+<label id="who" style="max-width:300px;margin:0">Name in the greeting<input id="name" maxlength="40"></label>
+<div id="grid"></div><p class="hint">Click a button to change it. Drag it to move it, or onto a tab to send it there. Add apps from the list on the right. Changes save by themselves and show on the phone in a second or two.</p>
+<p id="err" role="alert"></p><span id="link"></span></main>
+<aside><div id="form" hidden></div><h2>Add an app</h2><input id="find" type="search" placeholder="Search apps" aria-label="Search apps" style="margin-bottom:8px"><div id="apps"></div></aside>
+<script>
+const $=s=>document.getElementById(s);let token=location.hash.slice(1);if(token)sessionStorage.k=token;else token=sessionStorage.k||'';history.replaceState(null,'','/')
+const TYPES={app:'Open an app',quit:'Quit an app',url:'Open a website',open:'Open a file or folder',hotkey:'Press keys',text:'Type text',system:'Sound and system',shortcut:'Run a shortcut',multi:'Several steps in a row',page:'Go to a tab',timer:'Timer'}
+const SYS={play:'Play or pause',prev:'Previous track',next:'Next track',mute:'Mute sound',mic:'Mute microphone',volup:'Volume up',voldown:'Volume down',dark:'Dark mode',awake:'Keep the Mac awake',displaysleep:'Turn screen off',saver:'Screen saver',sleep:'Sleep',lock:'Lock the Mac',desktop:'Show desktop'}
+let ver,saving=0,cfg,choices={apps:[],shortcuts:[]},page=-1,sel=null,past=[],timer
+async function api(p,body){let r;try{r=await fetch(p,{method:body?'POST':'GET',headers:{'X-Deck-Token':token,...(body&&p=='/config'&&ver?{'X-Deck-Config':ver}:{})},body:body&&JSON.stringify(body)})}catch{throw Error('Phone Deck isn’t running. Open it, then reload this page.')}
+ const j=await r.json().catch(()=>({}));if(r.status==409&&p=='/config'){ver=null;setTimeout(reload)}if(!r.ok)throw Error(r.status==401?'Open this page from the Phone Deck menu: Edit buttons.':j.error||'That didn’t work');return j}
+const icon=p=>'/icon?k='+token+'&app='+encodeURIComponent(p),keys=(p=page)=>p<0?cfg.home:cfg.pages[p].keys
+const el=(t,o={},...c)=>{const e=Object.assign(document.createElement(t),o);e.append(...c);return e}
+function change(f){past.push(JSON.stringify(cfg));if(past.length>50)past.shift();f();save()}
+async function push(){clearTimeout(timer);timer=null;while(saving)await saving;saving=api('/config',cfg);try{ver=(await saving).config}finally{saving=0}}
+function save(){clearTimeout(timer);timer=setTimeout(()=>push().then(()=>$('err').textContent='',e=>$('err').textContent='Not saved: '+e.message),350)}
+async function reload(){const s=await api('/state');cfg=await api('/config');ver=s.config;past=[];sel=null;draft=null;page=Math.min(page,cfg.pages.length-1);draw()}
+const blank=t=>({type:t,label:'',target:''})
+function pic(k){const d=el('div',{className:'pic'});d.append(iconFor(k,icon));return d}
+function drop(e,fn){e.ondragover=x=>{x.preventDefault();e.classList.add('over')};e.ondragleave=()=>e.classList.remove('over');e.ondrop=x=>{x.preventDefault();e.classList.remove('over');let d;try{d=JSON.parse(x.dataTransfer.getData('text/plain'))}catch{return}if(d&&(d.app||Number.isInteger(d.i)))fn(d)}}
+function draw(){
+ $('tabs').replaceChildren(...['Home',...cfg.pages.map(p=>p.name)].map((n,i)=>{const p=i-1,b=el('button',{className:'tab',textContent:n,onclick(){page=p;sel=null;draw()}});b.setAttribute('aria-current',p==page)
+  drop(b,d=>{const at=keys(p).indexOf(null);if(at<0)return $('err').textContent='“'+n+'” is full.';if(!d.app&&d.p==p)return
+   change(()=>{keys(p)[at]=d.app||keys(d.p)[d.i];if(!d.app)keys(d.p)[d.i]=null});sel=null;draw()});return b}))
+ $('title').value=page<0?'Home':cfg.pages[page].name;$('title').disabled=page<0;$('who').hidden=page>=0;$('name').value=cfg.name||''
+ $('up').hidden=$('down').hidden=$('del').hidden=page<0;$('up').disabled=page<1;$('down').disabled=page==cfg.pages.length-1;$('del').disabled=cfg.pages.length<2;$('undo').disabled=!past.length;$('add').disabled=cfg.pages.length>=20
+ grid();form()}
+function grid(){$('undo').disabled=!past.length
+ $('grid').replaceChildren(...keys().map((k,i)=>{const b=el('button',{className:'slot'+(k?'':' empty'),draggable:!!k,onclick(){sel=i;grid();form()}});b.setAttribute('aria-pressed',sel==i)
+  if(k){if(COLORS[k.color])b.style.setProperty('--c',COLORS[k.color]);b.append(pic(k),el('span',{textContent:k.label}))}else{b.textContent='+';b.setAttribute('aria-label','Empty button '+(i+1))}
+  b.ondragstart=e=>e.dataTransfer.setData('text/plain',JSON.stringify({p:page,i}))
+  drop(b,d=>{change(()=>{if(d.app)keys()[i]=d.app;else{const a=keys(d.p);[a[d.i],keys()[i]]=[keys()[i],a[d.i]]}});sel=i;grid();form()});return b}))}
+function pick(opts,val,on){const s=el('select');s.append(...opts.map(([v,n])=>new Option(n,v)));if(!opts.some(o=>o[0]==val))s.prepend(new Option(val||'Choose…',val||''));s.value=val||'';s.onchange=()=>on(s.value,s.selectedOptions[0].text);return s}
+// One set of fields, used for a button and for each step of a multi-step button
+function fields(k,upd,step){const out=[],t=k.type,L=(n,e)=>el('label',{textContent:n},e),set=(v,n)=>upd(x=>{x.target=v;if(n&&(!x.label||x.label==k.label))x.label=n.slice(0,40)})
+ const types=Object.entries(TYPES).filter(([v])=>!step||!['multi','page','timer'].includes(v))
+ out.push(L('What it does',pick(types,t,v=>upd(x=>{Object.assign(x,blank(v));delete x.steps;if(v=='multi')x.steps=[{type:'app',label:choices.apps[0].name.slice(0,40),target:choices.apps[0].path}],x.label='Steps';if(v=='timer')x.target='25',x.label='Timer 25'}))))
+ const typed=(n,ph,tag='input')=>L(n,el(tag,{value:k.target,placeholder:ph,spellcheck:false,onchange(){let v=tag=='input'?this.value.trim():this.value;if(t=='url'&&v&&!/^https?:\/\//i.test(v))v='https://'+v;set(v,t=='timer'?'Timer '+v:!k.label&&(t=='url'?v.replace(/^https?:\/\/(www\.)?/,'').split('/')[0]:v))}}))
+ if(t=='app'||t=='quit')out.push(L('App',pick(choices.apps.map(a=>[a.path,a.name]),k.target,set)))
+ if(t=='shortcut')out.push(L('Shortcut',pick(choices.shortcuts.map(s=>[s,s]),k.target,set)))
+ if(t=='system')out.push(L('Action',pick(Object.entries(SYS),k.target,set)))
+ if(t=='page')out.push(L('Tab',pick(['Home',...cfg.pages.map(p=>p.name)].map(n=>[n,n]),k.target,set)))
+ if(t=='url')out.push(typed('Web address','https://example.com'))
+ if(t=='timer')out.push(typed('Minutes','25'))
+ if(t=='text'){out.push(typed('Text to type','Kind regards,','textarea'));out.push(el('p',{className:'hint',textContent:'Don’t put passwords here. The text is stored unprotected.',style:'margin-bottom:10px'}))}
+ if(t=='hotkey'){const i=el('input',{value:k.target,placeholder:'Click here, then press the keys',spellcheck:false,readOnly:true})
+  i.onkeydown=e=>{if(e.key=='Tab'&&!e.metaKey&&!e.altKey&&!e.ctrlKey)return;e.preventDefault();e.stopPropagation();if(['Meta','Shift','Alt','Control','CapsLock','Fn'].includes(e.key))return
+   const N={' ':'space',Enter:'return',Escape:'esc',Backspace:'delete',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',PageUp:'pageup',PageDown:'pagedown'},c=/^Digit\d$/.test(e.code)?e.code[5]:/^Key[A-Z]$/.test(e.code)&&(e.altKey||e.key.length>1)?e.code[3]:e.key
+   const v=[e.metaKey&&'cmd',e.ctrlKey&&'ctrl',e.altKey&&'alt',e.shiftKey&&'shift',N[e.key]||c.toLowerCase()].filter(Boolean).join('+');i.value=v;set(v,!k.label&&v)}
+  out.push(L('Keys',i));const m=el('input',{placeholder:'or type it, like cmd+shift+4',spellcheck:false,onchange(){if(this.value.trim())set(this.value.trim().toLowerCase(),!k.label&&this.value.trim())}});m.setAttribute('aria-label','Type the keys');m.style.marginBottom='10px';out.push(m)}
+ if(t=='open')out.push(el('button',{className:'btn',textContent:k.target?k.target.split('/').pop():'Choose file or folder…',title:k.target,style:'margin-bottom:10px;max-width:100%',async onclick(){try{const r=await api('/choose',{});if(r.path)set(r.path,r.name)}catch(e){$('err').textContent=e.message}}}))
+ return out}
+const ready=k=>k.type=='multi'?k.steps?.length&&k.steps.every(ready):!!k.target
+let draft=null
+function form(){const f=$('form');f.hidden=sel==null;if(sel==null)return;const slot=sel,pg=page
+ const k=structuredClone(draft&&draft.p==pg&&draft.i==slot?draft.k:keys()[slot]||blank('app'))
+ // A button is saved once it has everything it needs; until then it's only a draft here.
+ const upd=g=>{g(k);if(ready(k)){draft=null;if(!k.label)k.label=TYPES[k.type];change(()=>keys(pg)[slot]=structuredClone(k))}else draft={p:pg,i:slot,k};grid();form()}
+ const kids=[el('h2',{textContent:'Button '+(slot+1)}),...fields(k,upd)]
+ if(k.type=='multi'){(k.steps||[]).forEach((s,i)=>{const h=el('header',{},el('b',{textContent:'Step '+(i+1)}),el('button',{className:'btn',textContent:'Remove',disabled:k.steps.length<2,onclick(){upd(x=>x.steps.splice(i,1))}}))
+   kids.push(el('div',{className:'step'},h,...fields(s,g=>upd(x=>g(x.steps[i])),true)))})
+  kids.push(el('button',{className:'btn',textContent:'Add step',style:'margin-bottom:12px',disabled:k.steps?.length>=20,onclick(){upd(x=>(x.steps||=[]).push(blank('app')))}}))}
+ kids.push(el('label',{textContent:'Name'},el('input',{value:k.label,maxLength:40,onchange(){const v=this.value.trim();upd(x=>x.label=v)}})))
+ const cs=el('div',{id:'colors'});for(const c of ['',...Object.keys(COLORS)]){const b=el('button',{title:c||'No colour',onclick(){upd(x=>{if(c)x.color=c;else delete x.color})}});b.setAttribute('aria-label',c||'No colour');b.setAttribute('aria-pressed',(k.color||'')==c);b.style.background=COLORS[c]||'var(--key)';cs.append(b)}
+ kids.push(cs)
+ kids.push(el('div',{style:'display:flex;gap:8px'},el('button',{className:'btn',textContent:'Try it',disabled:!keys()[slot]||!!draft,async onclick(){try{await push();await api('/press',{page:pg,key:slot});$('err').textContent=''}catch(e){$('err').textContent=e.message}}}),
+  el('button',{className:'btn',textContent:'Clear button',disabled:!keys()[slot]&&!draft,onclick(){draft=null;if(keys()[slot])change(()=>keys(pg)[slot]=null);sel=null;grid();form()}})))
+ f.replaceChildren(...kids)}
+function apps(){const q=$('find').value.toLowerCase();$('apps').replaceChildren(...choices.apps.filter(a=>a.name.toLowerCase().includes(q)).map(a=>{const k={type:'app',label:a.name.slice(0,40),target:a.path}
+ const b=el('button',{className:'app',draggable:true,onclick(){let i=sel!=null&&!keys()[sel]?sel:keys().indexOf(null);if(i<0)return $('err').textContent='This tab is full. Add a tab, or drag the app onto the button to replace.';$('err').textContent='';draft=null;change(()=>keys()[i]=k);sel=null;grid();form()}},el('img',{src:icon(a.path),alt:'',loading:'lazy',draggable:false}),a.name)
+ b.ondragstart=e=>e.dataTransfer.setData('text/plain',JSON.stringify({app:k}));return b}))}
+$('find').oninput=apps
+$('title').onchange=e=>{const v=e.target.value.trim(),old=cfg.pages[page].name;if(!v||v==old)return draw();if(v=='Home'||cfg.pages.some(p=>p.name==v)){$('err').textContent='There is already a tab called “'+v+'”.';return draw()}
+ change(()=>{cfg.pages[page].name=v;for(const k of [...cfg.home,...cfg.pages.flatMap(p=>p.keys)])if(k?.type=='page'&&k.target==old)k.target=v});draw()}
+$('name').onchange=e=>change(()=>cfg.name=e.target.value.trim())
+$('add').onclick=()=>{let n=1;while(cfg.pages.some(p=>p.name=='Tab '+n))n++;change(()=>cfg.pages.push({name:'Tab '+n,keys:Array(15).fill(null)}));page=cfg.pages.length-1;sel=null;draw();$('title').select()}
+$('del').onclick=()=>{change(()=>cfg.pages.splice(page,1));page=Math.min(page,cfg.pages.length-1);sel=null;draw();$('err').textContent='Tab deleted. Undo brings it back.'}
+const move=d=>{change(()=>{const p=cfg.pages;[p[page],p[page+d]]=[p[page+d],p[page]]});page+=d;draw()};$('up').onclick=()=>move(-1);$('down').onclick=()=>move(1)
+$('undo').onclick=()=>{if(!past.length)return;cfg=JSON.parse(past.pop());page=Math.min(page,cfg.pages.length-1);sel=null;draft=null;$('err').textContent='';save();draw()}
+addEventListener('keydown',e=>{if(e.metaKey&&e.key=='z'&&!e.shiftKey&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$('undo').click()}})
+async function status(){try{const s=await api('/state');$('link').textContent=s.phone?'Phone connected':'Phone not connected';if(s.config!=ver&&!timer&&!saving&&!draft)await reload()}catch{$('link').textContent=''}}
+;(async()=>{try{await reload();choices=await api('/choices');apps();form();status();setInterval(status,3000)}catch(e){$('err').textContent=e.message}})()
+</script></body></html>

@@ -1,0 +1,10 @@
+Phone Deck.app/
+release/
+tools/*
+!tools/fetch.sh
+android/out/
+android/*.apk
+android/assets/icons.js
+# The Android signing key. Back it up somewhere private; never publish it.
+android/key.jks
+.DS_Store
