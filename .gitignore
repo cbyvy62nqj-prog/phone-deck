@@ -2,6 +2,7 @@ Phone Deck.app/
 release/
 tools/*
 !tools/fetch.sh
+!tools/font.py
 android/out/
 android/*.apk
 android/assets/icons.js

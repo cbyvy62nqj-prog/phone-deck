@@ -6,7 +6,7 @@ cd "$(dirname "$0")"
 A="${OUT:-Phone Deck.app}"
 rm -rf "$A"; mkdir -p "$A/Contents/MacOS" "$A/Contents/Resources"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-one(){ swiftc -O -swift-version 5 -file-prefix-map "$PWD=." -module-name PhoneDeck -target "$1-apple-macos15.0" main.swift Secure.swift Pairing.swift -o "$T/$1"; }
+one(){ swiftc -O -swift-version 5 -file-prefix-map "$PWD=." -module-name PhoneDeck -target "$1-apple-macos15.0" main.swift Secure.swift Pairing.swift Chats.swift -o "$T/$1"; }
 if [ -n "${RELEASE:-}" ]; then one arm64 & p=$!; one x86_64; wait $p; lipo -create "$T/arm64" "$T/x86_64" -o "$A/Contents/MacOS/PhoneDeck"; strip -x "$A/Contents/MacOS/PhoneDeck"
 else one "$(uname -m)"; cp "$T/$(uname -m)" "$A/Contents/MacOS/PhoneDeck"; fi
 cp editor.html icons.js "$A/Contents/Resources/"

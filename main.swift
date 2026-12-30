@@ -1,6 +1,7 @@
 // Phone Deck: menu bar app that carries out the button presses of the Phone Deck Android app.
 // Port 7321 (this Mac only): the button editor. Port 7322 (Wi-Fi, encrypted): the phone. Each has its own token.
 import AppKit
+import os
 import AudioToolbox
 import Carbon.HIToolbox
 import CoreAudio
@@ -26,6 +27,7 @@ func app(_ path: String, _ label: String) -> Key? {
 func sys(_ t: String, _ l: String) -> Key { Key(label: l, type: "system", target: t) }
 
 func row(_ k: [Key?], _ n: Int = 5) -> [Key?] { let have = k.compactMap { $0 }.prefix(n); return Array(have) + Array(repeating: nil, count: n - have.count) }
+let pairLog = Logger(subsystem: "PhoneDeck", category: "pairing")
 let defaults = Config(pages: [
     Page(name: "Main", keys: row([
         app("/Applications/Google Chrome.app", "Chrome"), app("/Applications/Brave Browser.app", "Brave"), app("/Applications/Safari.app", "Safari"),
@@ -379,11 +381,12 @@ final class Client {
         if wifi {
             if method == "POST", path.hasPrefix("/pair/") {
                 let (code, reply) = Pairing.shared.answer(path, (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] ?? [:])
+                if path != "/pair/result" || code != 200 { pairLog.notice("\(path, privacy: .public) answered \(code, privacy: .public)") }
                 return json(reply, code)
             }
             guard h["x-deck-token"] == phoneToken else { return json(["error": "Not paired"], 401) }
             // The phone can use buttons but not change them.
-            guard ["/state", "/config", "/icon", "/press", "/volume"].contains(path), !(method == "POST" && path == "/config") else { return json(["error": "Edit buttons on the Mac"], 403) }
+            guard ["/state", "/config", "/icon", "/press", "/volume", "/chat"].contains(path), !(method == "POST" && path == "/config") else { return json(["error": "Edit buttons on the Mac"], 403) }
         } else {
             // Host check stops other websites from reaching this through DNS tricks.
             guard ["localhost:\(port)", "127.0.0.1:\(port)"].contains(h["host"] ?? "") else { return send(403, "text/plain", Data()) }
@@ -419,6 +422,7 @@ final class Client {
             if let v = Audio.volume(input: false) { s["volume"] = Double(v) }
             if let (b, ac) = battery() { s["battery"] = b; s["power"] = ac }
             s["muted"] = Audio.muted(input: false) ?? false
+            if let l = Chats.shared.list { s["chats"] = l }
             s["micMuted"] = Audio.muted(input: true) ?? false
             json(s)
         case ("GET", "/choices"):
@@ -443,6 +447,9 @@ final class Client {
             let keys = p == -1 ? config.home ?? [] : config.pages.indices.contains(p) ? config.pages[p].keys : []
             guard keys.indices.contains(i), let k = keys[i] else { return json(["error": "That button is empty"], 400) }
             perform(k) { e in e == nil ? self.json(["ok": true]) : self.json(["error": e!], 409) }
+        case ("POST", "/chat"):
+            guard let o = try? JSONSerialization.jsonObject(with: body) as? [String: Any], let id = o["id"] as? String, let l = Chats.shared.link(id) else { return json(["error": "That chat can’t be opened from here"], 409) }
+            NSWorkspace.shared.open(l) ? json(["ok": true]) : json(["error": "Claude didn’t open"], 409)
         case ("POST", "/volume"):
             guard let o = try? JSONSerialization.jsonObject(with: body) as? [String: Double], let v = o["value"], v.isFinite else { return json(["error": "Bad volume"], 400) }
             if v > 0, Audio.muted(input: false) == true { _ = Audio.setMuted(false, input: false) }
@@ -537,8 +544,8 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 }
             }
             l.start(queue: .main); listener = l
-            startWifi()
-            if firstRun { Pairing.shared.show() }
+            startWifi(); Chats.shared.start()
+            if firstRun || CommandLine.arguments.contains("--pair") { Pairing.shared.show() }
         } catch { status.title = "Couldn't start: \(error.localizedDescription)" }
     }
     func menuWillOpen(_: NSMenu) { login.state = SMAppService.mainApp.status == .enabled ? .on : .off }
@@ -551,6 +558,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             NSApp.activate(ignoringOtherApps: true); a.runModal()
         }
     }
+    var network: NWPathMonitor?
     func startWifi() {
         guard let id = identity else { return NSLog("Phone Deck: no certificate") }
         let tls = NWProtocolTLS.Options()
@@ -559,7 +567,10 @@ final class Delegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let tcp = NWProtocolTCP.Options(); tcp.noDelay = true
         let p = NWParameters(tls: tls, tcp: tcp); p.allowLocalEndpointReuse = true
         guard let l = try? NWListener(using: p, on: .init(rawValue: wifiPort)!) else { return NSLog("Phone Deck: Wi-Fi port is taken") }
-        l.service = .init(name: "Phone Deck", type: "_phonedeck._tcp")
+        // The address goes in the announcement too, because some phones only get the Mac's IPv6 address from it.
+        let announce = { [weak l] in l?.service = .init(name: "Phone Deck", type: "_phonedeck._tcp", txtRecord: NWTXTRecord(wifiAddress().map { ["ip": $0] } ?? [:])) }
+        announce()
+        let m = NWPathMonitor(); m.pathUpdateHandler = { _ in announce() }; m.start(queue: .main); network?.cancel(); network = m
         l.newConnectionHandler = { Client($0, wifi: true).start() }
         l.stateUpdateHandler = { [weak self] s in
             if case .failed(let e) = s { NSLog("Phone Deck: Wi-Fi link failed: \(e)"); DispatchQueue.main.asyncAfter(deadline: .now() + 5) { self?.startWifi() } }

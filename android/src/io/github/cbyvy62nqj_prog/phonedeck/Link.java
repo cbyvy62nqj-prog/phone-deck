@@ -119,6 +119,7 @@ final class Link {
             String mine = sha(r), start = "{\"commit\":\"" + sha(mine.getBytes(StandardCharsets.UTF_8)) + "\"}", h = null, why = null;
             JSONObject o = null;
             List<String> hosts = new ArrayList<>();
+            typed = typed.replaceAll("[,;\\s]+", "."); // some number pads only offer a comma
             if (typed.matches("[0-9.]{7,15}")) hosts.add(typed); else { hosts.addAll(discover(c)); hosts.add("127.0.0.1"); }
             for (String t : hosts) {
                 seen[0] = null;
@@ -180,7 +181,11 @@ final class Link {
             public void onServiceFound(NsdServiceInfo i) {
                 try { m.resolveService(i, new NsdManager.ResolveListener() {
                     public void onResolveFailed(NsdServiceInfo i, int e) {}
-                    public void onServiceResolved(NsdServiceInfo i) { if (i.getHost() instanceof Inet4Address) out.add(i.getHost().getHostAddress()); }
+                    public void onServiceResolved(NsdServiceInfo i) {
+                        byte[] ip = i.getAttributes().get("ip"); // what the Mac says its own address is
+                        if (ip != null && new String(ip, StandardCharsets.UTF_8).matches("[0-9.]{7,15}")) out.add(new String(ip, StandardCharsets.UTF_8));
+                        if (i.getHost() instanceof Inet4Address) out.add(i.getHost().getHostAddress());
+                    }
                 }); } catch (RuntimeException ignored) {}
             }
         };

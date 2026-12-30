@@ -16,6 +16,7 @@ macOS asks for two permissions: *local network*, so the phone can find the Mac, 
 
 - **Edit buttons** in the menu opens the editor. Buttons can only be changed on the Mac.
 - On the phone, swipe between tabs. The deck locks with the phone's fingerprint or PIN; a phone without either opens straight away.
+- If you use Claude Code, an **AI** tab shows which chats need you, which are working and which have finished. Tap one to open it on the Mac. It covers Claude Code chats only.
 - **Start at login** and **Unpair phones** are in the same menu.
 
 ## Privacy and security
@@ -23,6 +24,7 @@ macOS asks for two permissions: *local network*, so the phone can find the Mac, 
 - Nothing is sent to the internet. There are no analytics.
 - The phone and Mac talk over TLS. When they pair, the phone remembers that Mac's certificate and accepts no other.
 - A paired phone can press the buttons you made. It can't change them or read your files.
+- For the AI tab, the Mac app reads the status files and log that Claude keeps on your Mac. Chat titles, their status and a short note on what each one needs go to your paired phone and nowhere else.
 - Button settings are stored unencrypted in `~/Library/Application Support/PhoneDeck`, so don't put passwords in text buttons.
 
 ## Build
@@ -31,8 +33,9 @@ macOS asks for two permissions: *local network*, so the phone can find the Mac, 
 
 | | |
 |---|---|
-| `main.swift`, `Secure.swift`, `Pairing.swift` | Mac app |
+| `main.swift`, `Secure.swift`, `Pairing.swift`, `Chats.swift` | Mac app |
 | `editor.html`, `icons.js` | Button editor |
+| `tools/font.py` | Draws the pixel font inside `icons.js` |
 | `android/` | Phone app |
 
 ## Licence
